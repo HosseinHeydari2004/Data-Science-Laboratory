@@ -1,207 +1,141 @@
-# Data Science Laboratory
+# ML Lablator
 
-**Data Science Laboratory** is an interactive platform for experimenting with data analysis, machine learning, and model interpretability workflows through a user-friendly web interface built with **Streamlit**.
+**Build. Experiment. Compare. Understand.**
 
-The purpose of this project is to provide a unified environment where users can move through the core stages of a real-world data science workflow — from **data exploration and preprocessing** to **model training, evaluation, comparison, and interpretability** — all in one place.
+ML Lablator is a local machine learning workspace for tabular data. Import a dataset, prepare immutable versions, train estimators and trace each score back to the configuration and samples that produced it.
 
-<p align="center">
-  <img src="picture/p1.png" alt="Data Science Laboratory Preview" width="850">
-</p>
+![ML Lablator overview](docs/screenshots/overview-dark.png)
 
-> ⚠️ **Project Status**  
-> This project is currently under active development and is continuously evolving with new features and improvements.
+## From a dataset to an experiment
 
----
+1. **Explore** CSV, TSV, Excel or Parquet datasets. Inspect server-paginated records, missing values, distributions and correlations.
+2. **Prepare** deterministic edits, preview their effect and commit a dataset version. Restore earlier versions through the lineage panel.
+3. **Train** a supervised model with fold-local preprocessing or explore structure with clustering and dimensionality reduction.
+4. **Compare** compatible evaluation groups. The leaderboard uses cross-validation scores. The error-analysis workspace traces predictions back to stable sample IDs.
+5. **Explain and deliver** with SHAP, Optuna studies, a model registry, single or batch inference and reproducible notebook bundles.
 
-## 🚀 Project Overview
+| Capability | Supported |
+| --- | --- |
+| Classification | Logistic regression, random forest, decision tree, KNN, SVM, Gaussian naive Bayes, AdaBoost, Extra Tree, Extra Trees, gradient boosting, XGBoost, LightGBM and MLP |
+| Regression | Linear, Ridge, Lasso, ElasticNet, random forest, decision tree, KNN, SVR, gradient boosting, AdaBoost, Extra Tree, Extra Trees, XGBoost, LightGBM and MLP |
+| Unsupervised | K-Means, DBSCAN, agglomerative clustering and Gaussian mixtures. PCA, t-SNE and UMAP for visualization |
+| Validation | Holdout, stratified holdout, K-Fold, stratified K-Fold, grouped and temporal splits |
+| Processing | Simple and KNN imputation, scaling, one-hot and ordinal encoding, fold-local target encoding, variance filtering and polynomial features |
 
-`Data Science Laboratory` is designed as a practical experimentation environment for data science and machine learning tasks.  
-It aims to simulate a simplified but realistic **ML workflow laboratory**, allowing users to interactively work with datasets, build models, evaluate results, and explore interpretability techniques.
+## Ablation Lab
 
-The application is especially useful for:
+Choose a completed supervised experiment and change one factor such as scaling, imputation, encoding, a feature or an eligible estimator parameter. Each variant keeps the baseline's dataset version, target, validation settings and seed. The comparison checks the split fingerprint before showing paired deltas.
 
-- Learning and practicing data science workflows
-- Rapid experimentation with machine learning models
-- Comparing model performance in an interactive environment
-- Understanding preprocessing and pipeline design
-- Exploring explainability tools such as SHAP
+![Ablation Lab](docs/screenshots/ablation-lab.png)
 
-All core functionalities are accessible through a **Streamlit-based dashboard**.
+See the [application gallery](docs/screenshots/README.md) for recording, evaluation, explanation and prediction screens.
 
----
+## Architecture
 
-## ✨ Current Features
-
-The project currently includes the following capabilities:
-
-- ✅ **Exploratory Data Analysis (EDA)**
-- ✅ **Interactive data visualization**
-- ✅ **Data preprocessing tools**
-  - Encoding
-  - Scaling
-  - Imputation
-- ✅ **Machine learning model training**
-- ✅ **Support for both classification and regression tasks**
-- ✅ **Model evaluation**
-- ✅ **Machine learning pipeline creation**
-- ✅ **Hyperparameter configuration through the UI**
-- ✅ **Model performance comparison**
-- ✅ **Model interpretability using SHAP**
-- ✅ **Interactive web interface with Streamlit**
-
----
-
-## 🧩 Planned Features
-
-The following features are planned for future development:
-
-- 🚧 **Feature Selection**
-- 🚧 **Advanced Hyperparameter Tuning**
-- 🚧 **Experiment Tracking with Weights & Biases (W&B)**
-- 🚧 **Automatic report generation**
-- 🚧 **Model serving with FastAPI**
-- 🚧 **Dockerization for easier deployment**
-- 🚧 **Deployment optimization utilities**
-- 🚧 **Extended Explainable AI modules**
-- 🚧 **Advanced model comparison dashboard**
-
----
-
-## 🛠️ Tech Stack
-
-This project is built using the following technologies and libraries:
-
-- **Python**
-- **Streamlit**
-- **Pandas**
-- **NumPy**
-- **Scikit-learn**
-- **Plotly**
-- **Matplotlib**
-- **Seaborn**
-- **SHAP**
-- **Weights & Biases (W&B)** *(planned feature)*
-- **FastAPI** *(planned feature)*
-- **Docker** *(planned feature)*
-
----
-
-## ⚙️ Installation
-
-Clone the repository:
-```bash
-git clone https://github.com/HosseinHeydari2004/Data-Science-Laboratory.git
-
-cd Data-Science-Laboratory
-
+```mermaid
+flowchart TB
+    Browser["Next.js workspace"] --> API["FastAPI REST and events"]
+    API --> DB["SQLite or PostgreSQL"]
+    Worker["Python worker"] --> DB
+    API --> Files["Parquet and Joblib storage"]
+    Worker --> Files
+    Worker --> ML["Scikit-learn, SHAP and Optuna"]
 ```
 
-Create a virtual environment (recommended):
-```bash
-python -m venv venv
+| Path | Responsibility |
+| --- | --- |
+| `frontend/src/components/` | Typed workspace, TanStack queries and tables, Plotly charts and experiment forms |
+| `backend/app/` | Versioned API, deterministic preparation, estimator pipelines, persisted jobs and exports |
+| `backend/migrations/` | Alembic schema |
+| `backend/tests/`, `frontend/tests/` | Backend and browser workflow tests |
+| `examples/`, `scripts/` | Deterministic datasets, demo seeding and screenshot automation |
+
+## Run locally
+
+### Docker Compose
+
+Install Docker with the Compose plugin, then run:
+
+```sh
+docker compose up --build
 ```
 
-Activate environment:
+Open [the workspace](http://localhost:3000) or [the interactive API reference](http://localhost:8000/docs). The backend migrates the database before the worker starts. The named volume stores the database and artifacts.
 
-**Windows**
+### Python and Node.js
 
-``` bash
-venv\Scripts\activate
+Use Python 3.12 and Node.js 24.
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
+cd backend
+python -m alembic upgrade head
+python -m uvicorn app.main:app --port 8000
 ```
 
-**Linux / Mac**
+Run the worker in a second terminal and the frontend in a third terminal:
 
-``` bash
-source venv/bin/activate
+```sh
+cd backend
+../.venv/bin/python -m app.worker
 ```
 
-Install dependencies:
-
-``` bash
-pip install -r requirements.txt
+```sh
+cd frontend
+npm ci
+npm run dev
 ```
 
-------------------------------------------------------------------------
+Both Python processes must use the same database and artifact directory. Start them from `backend/` with default settings, or set identical environment variables for both.
 
-## ▶️ Running the Application
+| Variable | Default |
+| --- | --- |
+| `LAB_STORAGE` | `storage` relative to the backend working directory |
+| `LAB_DATABASE_URL` | SQLite database under `LAB_STORAGE`. Use a `postgresql+psycopg://` URL for PostgreSQL |
+| `LAB_MAX_UPLOAD_MB` | 24 |
+| `LAB_MAX_ROWS` | 100000 |
+| `LAB_WORKERS` | 1 within a single worker process |
+| `LAB_ORIGINS` | Loopback origins on port 3000 |
+| `LAB_API_URL` | `http://127.0.0.1:8000` for local Next.js rewrites. Set before building |
 
-Launch the Streamlit app:
+## Demo and API
 
-``` bash
-streamlit run app.py
+Run the services against a fresh database. Generate example inputs with `python examples/generate.py /tmp/lablator-samples`, or seed and execute the full demo against the running stack:
+
+```sh
+pip install httpx playwright
+python -m playwright install chromium
+python scripts/seed_demo.py > /tmp/lablator-demo.json
+python scripts/capture_screenshots.py /tmp/lablator-demo.json
 ```
 
-The application will automatically open in your browser.
+The versioned API lives under `/api/v1`. Job state streams through `GET /api/v1/jobs/{id}/events`. Algorithms and parameter schemas are discoverable through `/algorithms` and `/parameters`. Use the OpenAPI interface to explore requests and responses.
 
-------------------------------------------------------------------------
+## Reproducibility
 
-## 📁 Project Structure
+A trained artifact carries preprocessing and the estimator in one pipeline. For supervised evaluation, transformations fit within each training partition, including preprocessing during ablation and optimization. Held-out scoring uses a pipeline fitted on development rows. Cross-validation scores use out-of-fold predictions, after which the final pipeline refits on all eligible samples. Optuna consumes cross-validation metrics and leaves any separately reserved external test data outside the study. Grouped and temporal splits preserve their boundaries. Target encoding is disabled for grouped and temporal validation because its internal cross-fitting does not preserve those boundaries.
 
-    Data-Science-Laboratory
-    │
-    ├── components/        # Main Streamlit components
-    ├── pages/             # Streamlit multi-page modules
-    ├── datasets/          # Sample datasets
-    ├── models/            # Machine learning models
-    ├── utils/             # Helper functions and utilities
-    ├── requirements.txt
-    └── README.md
+The experiment export preserves the configuration, dependency versions, dataset hash and split hash. The notebook bundle includes the exact Parquet version and validates the notebook format on generation. Identical configurations can yield slightly different results across software versions or hardware.
 
+## Development and contribution
 
-------------------------------------------------------------------------
+```sh
+pip install pytest ruff httpx
+(cd backend && ruff check . && ruff format --check . && pytest -q && alembic check)
+(cd frontend && npm run lint && npm run format:check && npm run typecheck && npm run build)
+(cd frontend && npm test)
+```
 
-## 🎯 Project Vision
+Run the browser test with the API, worker and frontend serving a writable local workspace. Include reproducible dataset and split details in pull requests that change evaluation behavior. The previous Streamlit source remains available in the repository as a reference and legacy entry point. This repository does not currently declare a license.
 
-This repository is intended to grow into a **complete data science experimentation platform** that brings together:
+## Performance
 
-- Data Analysis
-- Data Preprocessing
-- Machine Learning
-- Model Evaluation
-- Model Comparison
-- Explainable AI
-- Interactive Deployment
+The performance pass reduces work across dataset reads, experiment history and the browser. See [measured before-and-after results and resource settings](docs/PERFORMANCE.md) for reproduction commands and full results.
 
-The long-term goal is to create a practical environment that reflects parts of real-world **data science** and **machine learning workflows**, while also serving as a learning and experimentation platform.
+On the 1M-row synthetic CSV, upload measured **11,059.7 → 2,104.4 ms** and peak process RSS moved from **1,799 to 1,182 MiB**. Production Overview transferred **1,601.4 → 553.3 KiB** of JavaScript. The test exercised dataset exploration. Training retains its separate row ceiling.
 
+## Scope and limitations
 
-------------------------------------------------------------------------
-
-## 📌 Roadmap
-
-- [ ] Feature selection tools
-- [ ] Hyperparameter tuning module
-- [ ] Experiment tracking integration with W&B
-- [ ] Automated reporting
-- [ ] Model serving with FastAPI
-- [ ] Docker support
-- [ ] Extended explainability features
-- [ ] Improved model comparison dashboard
-
-------------------------------------------------------------------------
-
-## 🤝 Contribution
-
-Contributions, suggestions, and feedback are welcome.
-
-If you'd like to contribute:
-
-1. Fork the repository
-2. Create a feature branch
-3. Commit your changes
-4. Open a Pull Request
-
-
-------------------------------------------------------------------------
-
-## 👨‍💻 Author
-
-**Hossein Heydari**
-
-- GitHub: [Data-Science-Laboratory](https://github.com/HosseinHeydari2004/Data-Science-Laboratory)
-
----
-
-## 🙏 Thank You
-
-Thank you for taking the time to explore this project. Your interest, feedback, and support are greatly appreciated.
+ML Lablator is designed for local or trusted self-hosted use. Public or multi-user deployment requires authentication, authorization, isolation and operational hardening. The worker supervisor stops isolated job processes on cancellation or when their configured deadline expires. The worker recovers interrupted jobs as failed, and users can retry them as new jobs. PostgreSQL runs through SQLAlchemy and Alembic. See the [engineering notes](docs/engineering.md) for the implementation and verification status.

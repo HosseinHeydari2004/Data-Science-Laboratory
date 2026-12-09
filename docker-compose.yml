@@ -1,0 +1,45 @@
+x-backend: &backend
+  build: ./backend
+  environment:
+    LAB_STORAGE: /data
+    LAB_ORIGINS: ${LAB_ORIGINS:-http://localhost:3000,http://127.0.0.1:3000}
+    LAB_MAX_UPLOAD_MB: ${LAB_MAX_UPLOAD_MB:-24}
+    LAB_MAX_ROWS: ${LAB_MAX_ROWS:-100000}
+    LAB_WORKERS: ${LAB_WORKERS:-1}
+    LAB_THREADS: ${LAB_THREADS:-1}
+    LAB_DEVICE: ${LAB_DEVICE:-cpu}
+    LAB_JOB_TIMEOUT_SECONDS: ${LAB_JOB_TIMEOUT_SECONDS:-1800}
+    LAB_MIN_FREE_MB: ${LAB_MIN_FREE_MB:-256}
+    LAB_CACHE_MB: ${LAB_CACHE_MB:-24}
+    LAB_SHAP_CACHE_MB: ${LAB_SHAP_CACHE_MB:-24}
+    LAB_MONITORING: ${LAB_MONITORING:-0}
+    LAB_PREVIEW_MAX_ROWS: ${LAB_PREVIEW_MAX_ROWS:-100}
+    LAB_DATABASE_URL: ${LAB_DATABASE_URL:-sqlite:////data/lab.db}
+  volumes:
+    - workspace:/data
+services:
+  backend:
+    <<: *backend
+    command: sh -c 'alembic upgrade head && exec uvicorn app.main:app --host 0.0.0.0 --port 8000'
+    ports:
+      - "127.0.0.1:8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health')"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  worker:
+    <<: *backend
+    command: python -m app.worker
+    depends_on:
+      backend:
+        condition: service_healthy
+  frontend:
+    build: ./frontend
+    ports:
+      - "127.0.0.1:3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+volumes:
+  workspace:

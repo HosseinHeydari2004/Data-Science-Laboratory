@@ -1,41 +1,79 @@
 import streamlit as st
-import streamlit.components.v1 as components
 
 from Core.eda import handle_MissingValue, EDA, handle_outliers, data_manipulation
-
-from Untils.Until import save_data
+from Untils.Until import save_data, download_matplotlib_figure
 from components.charts import seaborn_chart, plotly_charts
 
 st.title("📊 Exploratory Data Analysis (EDA)")
 st.markdown(
     """
-    This page is the **Exploratory Data Analysis (EDA)** section of the Streamlit app, used to quickly explore a dataset before modeling.  
-All parts are organized as **accordions/expanders** so you can open each section individually.
+    
+This page is the **Exploratory Data Analysis (EDA)** section of the Streamlit app, used to inspect, understand, clean, and visualize datasets before building machine learning models.
+All functionalities are organized into **expanders** so users can focus on specific analysis tasks when needed.
 
 ### Sections
 
 - **View dataset**
-  - Shows a sample of the dataset rows to inspect the data structure.
+  - Displays the dataset in multiple ways.
+  - Supports viewing the entire dataset, first/last rows, specific rows,
+    random samples, individual columns, filtered records, and custom queries.
+  - Helps users quickly inspect the structure and content of the data.
 
 - **Information dataset**
-  - Provides general info about the dataset such as number of rows/columns, data types (dtypes), missing values, and memory usage.
+  - Provides general information about the dataset.
+  - Displays column names, data types, missing values, duplicate records,
+    and overall dataset statistics.
+  - Includes tools for handling missing values, removing duplicates,
+    and converting date columns to datetime format.
 
 - **Describe data**
-  - Displays statistical summaries for numeric columns (mean, standard deviation, min/max, quartiles, etc.).
+  - Generates descriptive statistics for numerical features.
+  - Includes count, mean, standard deviation, minimum, maximum,
+    and quartile values.
+  - Helps identify the distribution and scale of variables.
 
 - **Unique values**
-  - Shows the unique values/counts for columns (especially categorical ones) to understand data diversity.
+  - Displays unique values and their frequencies for selected columns.
+  - Useful for understanding categorical variables and detecting
+    unexpected or inconsistent values.
 
 - **View outlier**
-  - Detects and displays outlier records.  
-  - This section includes an option to **reset the index** of the outliers dataframe so indices are clean and start from 0.
+  - Detects outliers using both **IQR** and **Z-Score** methods.
+  - Allows users to inspect detected outliers before removal.
+  - Supports deleting outlier records directly from the dataset.
+
+- **Data manipulation**
+  - Provides tools for modifying and cleaning the dataset interactively.
+  - Supports deleting single or multiple rows, removing columns,
+    renaming columns, and changing data types.
+  - Allows users to update the dataset directly from the interface
+    without writing code.
 
 - **Visualization**
-  - Provides plotting tools to explore distributions, patterns, correlations, and relationships between features.
+  - Provides both static and interactive visualization tools.
+  - Supports multiple chart types including:
+    - Histogram
+    - KDE Plot
+    - Box Plot
+    - Count Plot
+    - Scatter Plot
+    - Violin Plot
+    - Line Plot
+    - Correlation Heatmap
+  - Interactive visualizations are powered by Plotly and support
+    customization of colors, labels, scales, templates, and figure size.
+  - Helps users explore distributions, trends, relationships,
+    correlations, and patterns within the dataset.
 
-- **Auto EDA**
-  - Generates an automated EDA report (usually with charts and summaries) for quick analysis without manual setup.
-    """
+### Dataset Persistence
+
+- **Save Data**
+  - Saves the modified dataset after cleaning, transformation,
+    and exploratory analysis.
+  - Allows users to preserve their changes for future modeling
+    and machine learning workflows.
+"""
+
 )
 
 if 'df' in st.session_state:
@@ -278,15 +316,15 @@ if 'df' in st.session_state:
                     options=critical_missing_cols.keys(), key="select_col_to_delete"
                 )
                 if st.button("delete missing values"):
-                    df = handle_MissingValue.remove_missing_values(
-                        data=df, axis=select_axis
+                    df = EDA.delete_columns(
+                        data=df, col=select_col_to_delete
                     )
                     st.session_state['df'] = df
                     st.success("✅ Missing values removed successfully!")
                     st.rerun()
 
         if EDA.check_date_object(data=df):
-            st.warning(f"⚠️The date column is object")
+            st.warning("⚠️The date column is object")
             if st.button("change to Datetime", icon="↘️", help="change data type"):
                 df = EDA.change_dtype_datetime64(data=df)
                 st.session_state['df'] = df
@@ -297,7 +335,7 @@ if 'df' in st.session_state:
         if duplicate:
             threshold_duplicate = st.slider("Select duplicate Threshold", 0, len(df), 5)
             if duplicate > threshold_duplicate:
-                st.warning(f"There are a lot of duplicate values")
+                st.warning("There are a lot of duplicate values")
             else:
                 st.warning(f"Your data contains duplicate values: {duplicate}")
             select_show_duplicate_values = st.selectbox(
@@ -330,7 +368,7 @@ if 'df' in st.session_state:
         )
         method_selectbox = st.selectbox(
             "Please select your preferred method",
-            options=["IQR", "Z_score"], key="method_selectbox"
+            options=["IQR", "Z_score", "IsolationForest"], key="method_selectbox"
         )
         if method_selectbox == "IQR":
             outlier = handle_outliers.detect_outliers(
@@ -348,7 +386,7 @@ if 'df' in st.session_state:
                         data=df, index_outliers=outlier.index
                     )
                     st.session_state['df'] = df
-                    st.success(f"outliers deleted", icon="✅")
+                    st.success("outliers deleted", icon="✅")
                     st.rerun()
             else:
                 st.info(
@@ -377,10 +415,36 @@ if 'df' in st.session_state:
                 if select_delete_outliers:
                     df = handle_outliers.delete_outliers(data=df, index_outliers=outlier.index)
                     st.session_state['df'] = df
-                    st.success(f"outliers deleted", icon="✅")
+                    st.success("outliers deleted", icon="✅")
                     st.rerun()
             else:
                 st.info(f"In the Z_score method, there are no outliers in '{outliers_col_selectbox}'")
+
+        elif method_selectbox == "IsolationForest":
+            select_mode_contamination = st.selectbox(
+                "select mode contamination",
+                options=["manual", "auto"], index=1, key="pond2"
+            )
+            if select_mode_contamination == "manual":
+                contamination_slider = st.slider(
+                    "select outliers contamination",
+                    min_value=0.01, max_value=0.20, value=0.01, step=0.01, key="idjuw2"
+                )
+            outlier = handle_outliers.isolation_forest(
+                data=df,
+                column=outliers_col_selectbox,
+                contamination="auto" if select_mode_contamination != "manual" else contamination_slider
+            )
+
+            if len(outlier) > 0:
+                st.dataframe(
+                    outlier
+                )
+            else:
+                st.info(
+                    f"In the {str(method_selectbox)} method, there are no outliers in '{outliers_col_selectbox}'"
+                )
+
 
     with st.expander("Data manipulation"):
         select_manipulation_mode = st.selectbox(
@@ -430,7 +494,11 @@ if 'df' in st.session_state:
                         st.success(f"rows {(start_rows, end_rows)} deleted", icon="✅")
                         st.rerun()
                     except Exception as E:
-                        st.error(f"rows {(start_rows, end_rows)} not founded!")
+                        # Bug fix: the exception was caught but its message
+                        # was discarded, unlike the other `except` blocks on
+                        # this page — making it impossible to tell the user
+                        # (or diagnose) *why* the deletion failed.
+                        st.error(f"rows {(start_rows, end_rows)} not found: {E}")
         elif select_manipulation_mode == "delete column or columns":
             select_delete_cols = st.selectbox(
                 "select delete column or columns",
@@ -554,7 +622,7 @@ if 'df' in st.session_state:
                 )
                 select_ax_fontsize = st.number_input(
                     "please enter axis fontsize", value=12, key="select_ax_fontsize")
-                st.pyplot(seaborn_chart.histogram(
+                fig = seaborn_chart.histogram(
                     data=df, x=select_columns1, y=select_columns2,
                     hue=select_hue, kde=select_kde_mode, fill=select_fill_mode,
                     figsize=(select_width, select_height), dpi=select_dpi,
@@ -562,7 +630,9 @@ if 'df' in st.session_state:
                     ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
                     xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
                     ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode
-                ))
+                )
+                st.pyplot(fig)
+                download_matplotlib_figure(fig, file_name="histogram.png", key="dl_histogram")
             with st.expander("kde plot"):
                 select_columns1 = st.selectbox(
                     "please select column",
@@ -609,7 +679,7 @@ if 'df' in st.session_state:
                 )
                 select_ax_fontsize = st.number_input(
                     "please enter axis fontsize", value=12, key="select_ax_fontsize2")
-                st.pyplot(seaborn_chart.kde_plot(
+                fig = seaborn_chart.kde_plot(
                     data=df, x=select_columns1, y=select_columns2,
                     hue=select_hue, fill=select_fill_mode,
                     multiple=select_multiple_mode, main_title=select_main_title,
@@ -619,7 +689,9 @@ if 'df' in st.session_state:
                     ylabel_fontsize=select_ylabel_fontsize,
                     ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode,
                     figsize=(select_width, select_height), dpi=select_dpi
-                ))
+                )
+                st.pyplot(fig)
+                download_matplotlib_figure(fig, file_name="kde_plot.png", key="dl_kde_plot")
             with st.expander("boxplot"):
                 select_x = st.selectbox(
                     "please select column x",
@@ -665,17 +737,17 @@ if 'df' in st.session_state:
                 )
                 select_ax_fontsize = st.number_input(
                     "please enter axis fontsize", value=12, key="select_ax_fontsize3")
-                st.pyplot(
-                    seaborn_chart.boxplot(
-                        data=df, x=select_x, y=select_y,
-                        hue=select_hue, saturation=select_saturation,
-                        fill=select_fill_mode, gap=select_gap, figsize=(select_width, select_height),
-                        dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
-                        ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
-                        xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
-                        ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode
-                    )
+                fig = seaborn_chart.boxplot(
+                    data=df, x=select_x, y=select_y,
+                    hue=select_hue, saturation=select_saturation,
+                    fill=select_fill_mode, gap=select_gap, figsize=(select_width, select_height),
+                    dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
+                    ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
+                    xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                    ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode
                 )
+                st.pyplot(fig)
+                download_matplotlib_figure(fig, file_name="boxplot.png", key="dl_boxplot")
 
             with st.expander("countplot"):
                 select_x = st.selectbox(
@@ -741,20 +813,20 @@ if 'df' in st.session_state:
                 )
                 select_ax_fontsize = st.number_input(
                     "please enter axis fontsize", value=12, key="select_ax_fontsize4")
-                st.pyplot(
-                    seaborn_chart.countplot(
-                        data=df, x=select_x, y=select_y,
-                        hue=select_hue, stat=select_stat,
-                        saturation=select_saturation, orient=select_orient,
-                        width=select_width_plot, log_scale=select_log_scale,
-                        dpi=select_dpi, figsize=(select_width, select_height),
-                        main_title=select_main_title, xlabel=select_xlabel,
-                        ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
-                        xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
-                        ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode,
-                        fill=select_fill_mode, gap=select_gap
-                    )
+                fig = seaborn_chart.countplot(
+                    data=df, x=select_x, y=select_y,
+                    hue=select_hue, stat=select_stat,
+                    saturation=select_saturation, orient=select_orient,
+                    width=select_width_plot, log_scale=select_log_scale,
+                    dpi=select_dpi, figsize=(select_width, select_height),
+                    main_title=select_main_title, xlabel=select_xlabel,
+                    ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
+                    xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                    ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode,
+                    fill=select_fill_mode, gap=select_gap
                 )
+                st.pyplot(fig)
+                download_matplotlib_figure(fig, file_name="countplot.png", key="dl_countplot")
 
             with st.expander("scatterplot"):
                 select_x = st.selectbox(
@@ -805,16 +877,16 @@ if 'df' in st.session_state:
                 select_ax_fontsize = st.number_input(
                     "please enter axis fontsize", value=12, key="select_ax_fontsize5")
 
-                st.pyplot(
-                    seaborn_chart.scatterplot(
-                        data=df, x=select_x, y=select_y, hue=select_hue, s=select_size_point, size=select_size,
-                        style=select_style, figsize=(select_width, select_height),
-                        dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
-                        ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
-                        xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
-                        ax_mode=select_ax_mode, ax_fontsize=select_ax_fontsize
-                    )
+                fig = seaborn_chart.scatterplot(
+                    data=df, x=select_x, y=select_y, hue=select_hue, s=select_size_point, size=select_size,
+                    style=select_style, figsize=(select_width, select_height),
+                    dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
+                    ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
+                    xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                    ax_mode=select_ax_mode, ax_fontsize=select_ax_fontsize
                 )
+                st.pyplot(fig)
+                download_matplotlib_figure(fig, file_name="scatterplot.png", key="dl_scatterplot")
 
             with st.expander("violin plot"):
                 select_x = st.selectbox(
@@ -859,16 +931,16 @@ if 'df' in st.session_state:
                 )
                 select_ax_fontsize = st.number_input(
                     "please enter axis fontsize", value=12, key="select_ax_fontsize6")
-                st.pyplot(
-                    seaborn_chart.violin_plot(
-                        data=df, x=select_x, y=select_y, hue=select_hue, gap=select_gap,
-                        fill=select_fill_mode, orient=select_orient, figsize=(select_width, select_height),
-                        dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
-                        ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
-                        xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
-                        ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode
-                    )
+                fig = seaborn_chart.violin_plot(
+                    data=df, x=select_x, y=select_y, hue=select_hue, gap=select_gap,
+                    fill=select_fill_mode, orient=select_orient, figsize=(select_width, select_height),
+                    dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
+                    ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
+                    xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                    ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode
                 )
+                st.pyplot(fig)
+                download_matplotlib_figure(fig, file_name="violin_plot.png", key="dl_violin_plot")
             with st.expander("lineplot"):
                 select_x = st.selectbox(
                     "please select x",
@@ -880,11 +952,11 @@ if 'df' in st.session_state:
                 )
                 select_hue = st.selectbox(
                     "please select hue",
-                    options=[None] + category + Time_dtype, index=0, key="hue6",
+                    options=[None] + category + Time_dtype + numeric, index=0, key="hue6",
                 )
                 select_style = st.selectbox(
                     "please select style",
-                    options=[None] + category + Time_dtype, index=0, key="select_style2"
+                    options=[None] + category + Time_dtype + numeric, index=0, key="select_style2"
                 )
                 select_size = st.selectbox(
                     "please select size",
@@ -913,16 +985,16 @@ if 'df' in st.session_state:
                 )
                 select_ax_fontsize = st.number_input(
                     "please enter axis fontsize", value=12, key="select_ax_fontsize7")
-                st.pyplot(
-                    seaborn_chart.lineplot(
-                        data=df, x=select_x, y=select_y, hue=select_hue, style=select_style,
-                        size=select_size, sort=select_sort, figsize=(select_width, select_height),
-                        dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
-                        ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
-                        xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
-                        ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode
-                    )
+                fig = seaborn_chart.lineplot(
+                    data=df, x=select_x, y=select_y, hue=select_hue, style=select_style,
+                    size=select_size, sort=select_sort, figsize=(select_width, select_height),
+                    dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
+                    ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
+                    xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                    ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode
                 )
+                st.pyplot(fig)
+                download_matplotlib_figure(fig, file_name="lineplot.png", key="dl_lineplot")
 
             with st.expander("correlation heatmap"):
                 select_annot = st.selectbox(
@@ -956,34 +1028,34 @@ if 'df' in st.session_state:
                 select_ax_fontsize = st.number_input(
                     "please enter axis fontsize", value=12, key="select_ax_fontsize8")
                 if select_fmt_mode == "Auto":
-                    st.pyplot(
-                        seaborn_chart.heatmap(
-                            data=EDA.all_correlation(data=df), annot=select_annot,
-                            figsize=(select_width, select_height),
-                            dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
-                            ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
-                            xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
-                            ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode,
-                            annot_kws={"size": select_size_annot}
+                    fig = seaborn_chart.heatmap(
+                        data=EDA.all_correlation(data=df), annot=select_annot,
+                        figsize=(select_width, select_height),
+                        dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
+                        ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
+                        xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                        ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode,
+                        annot_kws={"size": select_size_annot}
 
-                        )
                     )
+                    st.pyplot(fig)
+                    download_matplotlib_figure(fig, file_name="correlation_heatmap.png", key="dl_heatmap_auto")
                 else:
                     select_fmt = st.selectbox(
                         "please select fmt format",
                         options=[".1f", ".2f", ".3f", ".4f"], index=1, key="select_fmt"
                     )
-                    st.pyplot(
-                        seaborn_chart.heatmap(
-                            data=EDA.all_correlation(data=df), annot=select_annot, fmt=select_fmt,
-                            figsize=(select_width, select_height),
-                            dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
-                            ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
-                            xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
-                            ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode,
-                            annot_kws={"size": select_size_annot}
-                        )
+                    fig = seaborn_chart.heatmap(
+                        data=EDA.all_correlation(data=df), annot=select_annot, fmt=select_fmt,
+                        figsize=(select_width, select_height),
+                        dpi=select_dpi, main_title=select_main_title, xlabel=select_xlabel,
+                        ylabel=select_ylabel, main_title_fontsize=select_main_title_fontsize,
+                        xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                        ax_fontsize=select_ax_fontsize, ax_mode=select_ax_mode,
+                        annot_kws={"size": select_size_annot}
                     )
+                    st.pyplot(fig)
+                    download_matplotlib_figure(fig, file_name="correlation_heatmap.png", key="dl_heatmap_manual")
         elif select_plot_mode == "interactive":
             with st.expander("scatter plot"):
                 select_x = st.selectbox(
@@ -1138,7 +1210,7 @@ if 'df' in st.session_state:
             with st.expander("box plot"):
                 select_x = st.selectbox(
                     "please select x",
-                    options=[None]+numeric + category + Time_dtype,
+                    options=[None] + numeric + category + Time_dtype,
                     index=0, key="select_x_plotly_box"
                 )
                 select_y = st.selectbox(
@@ -1183,7 +1255,7 @@ if 'df' in st.session_state:
                     "please enter x axis size:", value=13, key="select_tickfont_x_3")
                 select_tickfont_y = st.number_input(
                     "please enter y axis size:", value=13, key="select_tickfont_y_3")
-                if st.button("plot"):
+                if st.button("plotting", use_container_width=True, icon="📈"):
                     st.plotly_chart(
                         plotly_charts.boxplot(
                             data=df, x=select_x, y=select_y,
@@ -1197,12 +1269,141 @@ if 'df' in st.session_state:
                         )
                     )
             with st.expander("violin plot"):
-                pass
+                try:
+                    select_x = st.selectbox(
+                        "please select x",
+                        options=[None] + numeric + category + Time_dtype,
+                        index=0, key="select_x_plotly_w23e"
+                    )
+                    select_y = st.selectbox(
+                        "please select y",
+                        options=[None] + numeric + category + Time_dtype,
+                        index=0, key="select_y_plotly_dfr4"
+                    )
+                    select_color = st.selectbox(
+                        "please select color",
+                        options=[None] + numeric + category + Time_dtype,
+                        index=0, key="select_color_plotly_02.p"
+                    )
+                    select_box_mode = st.checkbox(
+                        "box", value=False, key="0po92d"
+                    )
+                    select_violin_mode = st.selectbox(
+                        "select violin mode",
+                        options=[
+                            "group",
+                            "overlay",
+                        ], index=0, key="p-5g"
+                    )
+                    select_log_x = st.selectbox(
+                        "please select log x",
+                        options=[False, True], index=0, key="select_log_x_plotly_vr42"
+                    )
+                    select_log_y = st.selectbox(
+                        "please select log y",
+                        options=[False, True], index=0, key="select_log_y_plotly_za2s"
+                    )
+                    select_template = st.selectbox(
+                        "please select template",
+                        options=[
+                            "plotly", "plotly_white", "plotly_dark",
+                            "ggplot2", "seaborn", "simple_white",
+                            "presentation", "none"
+                        ],
+                        index=0, key="select_template_plotly_q12w"
+                    )
+                    select_width = st.number_input("please enter width figure:", value=900, key="select_width16")
+                    select_height = st.number_input("please enter height figure:", value=500, key="select_height16")
+                    select_main_title = st.text_input("please enter main title:", key="select_main_title16")
+                    select_xlabel = st.text_input("please enter xlabel:", key="select_xlabel16")
+                    select_ylabel = st.text_input("please enter ylabel:", key="select_ylabel16")
+                    select_main_title_fontsize = st.number_input(
+                        "please enter main title fontsize:", value=15, key="select_main_title_fontsize16")
+                    select_xlabel_fontsize = st.number_input(
+                        "please enter xlabel fontsize:", value=13, key="select_xlabel_fontsize16")
+                    select_ylabel_fontsize = st.number_input(
+                        "please enter ylabel fontsize:", value=13, key="select_ylabel_fontsize16")
+                    select_tickfont_x = st.number_input(
+                        "please enter x axis size:", value=13, key="select_tickfont_x_7")
+                    select_tickfont_y = st.number_input(
+                        "please enter y axis size:", value=13, key="select_tickfont_y_7")
+                    if st.button("plotting", use_container_width=True, icon="📈", key="ple43"):
+                        st.plotly_chart(
+                            plotly_charts.violin_plot(
+                                data=df, x=select_x, y=select_y,
+                                color=select_color, hover_data=select_hover_data,
+                                box=select_box_mode, violin_mode=select_violin_mode,
+                                log_y=select_log_y, template=select_template,
+                                figsize=(select_width, select_height),
+                                main_title=select_main_title, xlabel=select_xlabel, ylabel=select_ylabel,
+                                main_title_fontsize=select_main_title_fontsize,
+                                xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                                tickfont_x=select_tickfont_x, tickfont_y=select_tickfont_y,
+                            )
+                        )
+                except Exception as ex:
+                    st.error(f"{ex}")
             with st.expander("line plot"):
-                pass
-            with st.expander("heatmap"):
-                pass
-    if st.button("save data"):
+                select_x = st.selectbox(
+                    "please select x",
+                    options=[None] + numeric + category + Time_dtype,
+                    index=0, key="select_x_line"
+                )
+                select_y = st.selectbox(
+                    "please select y",
+                    options=[None] + numeric + category + Time_dtype,
+                    index=0, key="select_y_0i82"
+                )
+                select_color = st.selectbox(
+                    "please select color",
+                    options=[None] + numeric + category + Time_dtype,
+                    index=0, key="select_color_e53"
+                )
+                select_log_x = st.selectbox(
+                    "please select log x",
+                    options=[False, True], index=0, key="select_log_2wd"
+                )
+                select_log_y = st.selectbox(
+                    "please select log y",
+                    options=[False, True], index=0, key="select_log_y_pl85"
+                )
+                select_template = st.selectbox(
+                    "please select template",
+                    options=[
+                        "plotly", "plotly_white", "plotly_dark",
+                        "ggplot2", "seaborn", "simple_white",
+                        "presentation", "none"
+                    ],
+                    index=0, key="select_template_h824"
+                )
+                select_width = st.number_input("please enter width figure:", value=900, key="select_width0cv4")
+                select_height = st.number_input("please enter height figure:", value=500, key="select_height0cod")
+                select_xlabel = st.text_input("please enter xlabel:", key="select_xlabel_qw2d")
+                select_ylabel = st.text_input("please enter ylabel:", key="select_ylabe_er43")
+                select_main_title_fontsize = st.number_input(
+                    "please enter main title fontsize:", value=15, key="select_main_title_fontsize13")
+                select_xlabel_fontsize = st.number_input(
+                    "please enter xlabel fontsize:", value=13, key="select_xlabel_fontsize13")
+                select_ylabel_fontsize = st.number_input(
+                    "please enter ylabel fontsize:", value=13, key="select_ylabel_fontsize13")
+                select_tickfont_x = st.number_input(
+                    "please enter x axis size:", value=13, key="select_tickfont_x_4")
+                select_tickfont_y = st.number_input(
+                    "please enter y axis size:", value=13, key="select_tickfont_y_4")
+                if st.button("plotting", use_container_width=True, icon="📈", key="po9378f"):
+                    st.plotly_chart(
+                        plotly_charts.lineplot(
+                            data=df, x=select_x, y=select_y,
+                            color=select_color, log_x=select_log_x,
+                            log_y=select_log_y, template=select_template,
+                            figsize=(select_width, select_height),
+                            main_title=select_main_title, xlabel=select_xlabel, ylabel=select_ylabel,
+                            main_title_fontsize=select_main_title_fontsize,
+                            xlabel_fontsize=select_xlabel_fontsize, ylabel_fontsize=select_ylabel_fontsize,
+                            tickfont_x=select_tickfont_x, tickfont_y=select_tickfont_y,
+                        )
+                    )
+    if st.button("download data", help="download data"):
         success, message = save_data(data=st.session_state['df'])
         if success:
             st.success(f"Data saved successfully at: '{message}'")

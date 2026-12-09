@@ -9,36 +9,136 @@ from components.metrics_plots import MetricPlot
 
 st.markdown(
     """
-    # 🔧 Machine Learning Modeling
+    
+# 🔧 Machine Learning Modeling
 
-This page is the **Modeling** section of the Streamlit app, designed to train, evaluate, and compare various machine learning models on your processed dataset.
-All tasks are organized as **accordions/expanders** to keep the interface clean and interactive.
+This page is the **Machine Learning Modeling** section of the Streamlit app, designed to build, train, evaluate, and compare machine learning models using the processed dataset.
+The workflow guides users through preprocessing, model selection, training, validation, and performance evaluation.
 
-## Sections
+### Sections
 
-*   **Data Preparation & Splitting**
-    *   Defines features (X) and target (y) variables.
-    *   Allows configuration of test/train split ratio and random state for reproducibility.
-*   **Model Selection**
-    *   Dropdown menu to choose from various algorithms (e.g., Random Forest, XGBoost, Linear Regression, etc.).
-    *   Hyperparameter tuning interface for selected models to optimize performance.
-*   **Training Process**
-    *   Triggers the model training pipeline.
-    *   Displays real-time training progress and execution logs.
-*   **Model Evaluation**
-    *   Generates performance metrics based on the task (e.g., Accuracy, F1-Score, RMSE, R²).
-    *   Includes confusion matrix and ROC-AUC curve visualization for classification tasks.
-*   **Feature Importance**
-    *   Visualizes which features have the most significant impact on model predictions.
-*   **Save/Download Model**
-    *   Allows you to export the trained model as a joblib file (`.joblib`) for deployment or future use.
-*   **Compare Results**
-    *   Provides a summary table to compare performance metrics across different runs or models.
+- **Learning Configuration**
+  - Supports both supervised and unsupervised learning workflows.
+  - Allows users to select the task type (Classification, Regression, Clustering, or Dimensionality Reduction).
+  - Provides access to a variety of machine learning algorithms.
 
----
+- **Target Selection**
+  - Lets users choose the target column for supervised learning tasks.
+  - Automatically separates features and target variables during training.
+
+- **Data Preprocessing**
+  - Supports multiple scaling methods:
+    - No Scaling
+    - Standard Scaler
+    - MinMax Scaler
+    - Robust Scaler
+  - Supports feature encoding:
+    - Ordinal Encoder
+    - One Hot Encoder
+  - Supports target encoding using Label Encoder.
+  - Includes optional missing-value imputation for numerical and categorical features.
+
+- **Train/Test Split**
+  - Allows configuration of the test size ratio.
+  - Supports stratified splitting for classification tasks.
+  - Ensures reproducible data partitioning for model evaluation.
+
+- **Cross Validation**
+  - Optional K-Fold Cross Validation.
+  - Configurable number of folds.
+  - Provides more reliable performance estimates across multiple data splits.
+
+- **Configuration Summary**
+  - Displays a detailed overview of the selected preprocessing pipeline,
+    dataset split, encoding methods, scaling configuration,
+    and cross-validation settings before training.
+
+- **Model Parameters**
+  - Shows the hyperparameters used by the selected model.
+  - Helps users understand and review model configurations before training.
+
+- **Model Training**
+  - Automatically builds a preprocessing and machine learning pipeline.
+  - Trains the selected model using the configured settings.
+  - Provides progress feedback during execution.
+
+- **Model Evaluation**
+  - Generates performance metrics after training.
+  - Classification metrics may include:
+    - Accuracy
+    - Precision
+    - Recall
+    - F1-Score
+    - ROC-AUC
+  - Regression metrics may include:
+    - MAE
+    - MSE
+    - RMSE
+    - R² Score
+
+- **Classification Visualizations**
+  - Confusion Matrix
+  - ROC Curve
+  - Learning Curve
+  - Helps evaluate classification performance and detect overfitting or underfitting.
+
+- **Regression Visualizations**
+  - Actual vs Predicted Plot
+  - Learning Curve
+  - Helps assess prediction quality and model generalization.
+
+- **Model Comparison**
+  - Allows comparison between evaluation results and cross-validation scores.
+  - Helps identify the most suitable model for the dataset.
+
+### Supported Models
+
+#### Classification
+- Logistic Regression
+- Random Forest
+- Support Vector Machine (SVM)
+- K-Nearest Neighbors (KNN)
+- Gaussian Naive Bayes
+- Decision Tree
+- Neural Network (MLP)
+- AdaBoost
+- XGBoost
+- LightGBM
+- Extra Trees
+
+#### Regression
+- Linear Regression
+- Ridge Regression
+- Lasso Regression
+- ElasticNet
+- Random Forest Regressor
+- Gradient Boosting Regressor
+- KNN Regressor
+- Decision Tree Regressor
+- Support Vector Regressor (SVR)
+- Extra Trees Regressor
+- AdaBoost Regressor
+- XGBoost Regressor
+- Neural Network Regressor
+- LightGBM Regressor
+
+#### Unsupervised Learning
+- K-Means Clustering
+- DBSCAN
 
 
-    """
+### Pipeline Workflow
+
+1. Select learning type and model.
+2. Configure preprocessing options.
+3. Choose train/test split settings.
+4. Enable optional cross-validation.
+5. Review configuration summary.
+6. Train the model.
+7. Evaluate performance.
+8. Analyze visualizations and metrics.
+"""
+
 )
 if 'df' in st.session_state:
     df = st.session_state['df']
@@ -64,7 +164,6 @@ if 'df' in st.session_state:
         },
         "unsupervised": {
             "clustering": ["K-Means", "DBSCAN"],
-            "dimensionality_reduction": ["PCA", "t-SNE"]
         }
     }
     SCALER = [
@@ -95,10 +194,13 @@ if 'df' in st.session_state:
         if select_task_type:
             model_options = MODELS[select_learning_type][select_task_type]
             select_model_type = st.selectbox("Select Model", model_options)
-            select_target = st.selectbox(
-                "select target",
-                options=EDA.list_columns(data=df), key="0t42"
-            )
+            if select_task_type == "clustering":
+                pass
+            else:
+                select_target = st.selectbox(
+                    "select target",
+                    options=EDA.list_columns(data=df), key="0t42"
+                )
             select_Scaler_type = st.selectbox(
                 "select Scaler Type",
                 options=SCALER, index=0, key="select_Scaler_type"
@@ -112,10 +214,11 @@ if 'df' in st.session_state:
                 "select Feature Encoder Type",
                 options=[None] + FEATURE_ENCODER, index=0, key="select_feature_encoder"
             )
-            select_target_encoder = st.selectbox(
-                "Select target encoder",
-                options=TARGET_ENCODER, key="select_target_encoder"
-            )
+            if select_task_type != "clustering":
+                select_target_encoder = st.selectbox(
+                    "Select target encoder",
+                    options=TARGET_ENCODER, key="select_target_encoder"
+                )
             select_impute = st.checkbox(
                 "Enable Imputation",
                 value=False
@@ -153,27 +256,30 @@ if 'df' in st.session_state:
                         "Categorical Fill Value",
                         value="Unknown"
                     )
-            select_test_size = st.slider(
-                "select test size(%)",
-                min_value=20, max_value=50, value=30, key="select_test_size",
-                step=1
-            )
-            select_stratify = st.checkbox(
-                "Enable Stratify",
-                value=False, key="select_stratify"
-            )
-            enable_cv = st.checkbox(
-                "Enable Cross Validation",
-                value=False
-            )
-            cv_folds = None
-            if enable_cv:
-                cv_folds = st.slider(
-                    "CV Folds",
-                    min_value=2,
-                    max_value=10,
-                    value=5
+            if (select_task_type == "regression") or (select_task_type == "classification"):
+                select_test_size = st.slider(
+                    "select test size(%)",
+                    min_value=20, max_value=50, value=30, key="select_test_size",
+                    step=1
                 )
+                select_stratify = st.checkbox(
+                    "Enable Stratify",
+                    value=False, key="select_stratify"
+                )
+                enable_cv = st.checkbox(
+                    "Enable Cross Validation",
+                    value=False
+                )
+                cv_folds = None
+                if enable_cv:
+                    cv_folds = st.slider(
+                        "CV Folds",
+                        min_value=2,
+                        max_value=10,
+                        value=5
+                    )
+            else:
+                pass
 
             st.markdown(
                 """
@@ -187,20 +293,24 @@ if 'df' in st.session_state:
                 num_cols = EDA.detect_numeric_type(data=df)
                 cat_cols = EDA.detect_object_type(data=df)
                 pr = DataPreprocessor(num_cols=num_cols, cat_cols=cat_cols)
-                test_ratio = select_test_size / 100
+                test_ratio = (select_test_size / 100) if (select_task_type == "classification") or (
+                        select_task_type == "regression") else None
 
                 st.dataframe(pr.get_config_df(
                     data=df,
                     model_name=select_model_type,
                     task_type=select_task_type,
-                    target_col=select_target,
-                    test_size=test_ratio,
-                    train_size=1 - test_ratio,
-                    stratify=select_stratify,
-                    n_test=int(len(df) * test_ratio),
-                    n_train=len(df) - int(len(df) * test_ratio),
-                    cross_validation=enable_cv,
-                    cv_folds=cv_folds,
+                    target_col=select_target if (select_task_type == "classification") or (
+                            select_task_type == "regression") else None,
+                    test_size=test_ratio if (select_task_type == "classification") or (
+                            select_task_type == "regression") else None,
+                    train_size=1 - test_ratio if (select_task_type == "classification") or (
+                            select_task_type == "regression") else None,
+                    stratify=select_stratify if select_task_type != "clustering" else None,
+                    n_test=int(len(df) * test_ratio) if select_task_type != "clustering" else None,
+                    n_train=len(df) - int(len(df) * test_ratio) if select_task_type != "clustering" else len(df),
+                    cross_validation=enable_cv if select_task_type != "clustering" else None,
+                    cv_folds=cv_folds if select_task_type != "clustering" else None,
                     scaler_type=select_Scaler_type,
                     impute=select_impute,
                     num_impute_strategy=select_num_impute_strategy,
@@ -217,148 +327,290 @@ if 'df' in st.session_state:
             model_params = ModelParameterFactory.get_params(
                 select_model_type
             )
-
+            if st.button("Show configuration model summary", use_container_width=True, icon="📅"):
+                st.dataframe(model_params)
             train_btn = st.button(
                 "🚀 Train Model",
                 use_container_width=True
             )
 
             if train_btn:
-                with st.spinner(
-                        "Training model..."
-                ):
-                    # =========================
-                    # 1. Split Data
-                    # =========================
-                    X = df.drop(columns=[select_target])
-                    y = df[select_target]
-                    num_cols = EDA.detect_numeric_type(data=X)
-                    cat_cols = EDA.detect_object_type(data=X)
-                    cat_cols = [c for c in cat_cols if c != select_target]
-                    num_cols = [c for c in num_cols if c != select_target]
-                    X_train, X_test, y_train, y_test = DataPreprocessor.set_setting_split(
-                        x=X, y=y.ravel(),
-                        test_size=select_test_size / 100,
-                        stratify=select_stratify
-                    )
 
-                    if select_target_encoder == "Label Encoder":
-                        label_encoder = LabelEncoder()
-                        y_train_encode = label_encoder.fit_transform(y_train)
-                        y_test_encode = label_encoder.transform(y_test)
+                with st.spinner("Training model..."):
+
+                    # ==================================
+                    # Clustering
+                    # ==================================
+
+                    if select_task_type == "clustering":
+
+                        X = df.copy()
+
+                        num_cols = EDA.detect_numeric_type(X)
+                        cat_cols = EDA.detect_object_type(X)
+
+                        preprocessor = DataPreprocessor(
+                            num_cols=num_cols,
+                            cat_cols=cat_cols
+                        )
+
+                        transformer = preprocessor.get_transformer(
+                            scaler_type=select_Scaler_type,
+                            impute=select_impute,
+                            num_impute_strategy=select_num_impute_strategy,
+                            cat_impute_strategy=select_cat_impute_strategy,
+                            encoder_feature_type=select_feature_encoder
+                        )
+
+                        pipeline = ModelPipelineBuilder(
+                            preprocessor=transformer
+                        ).build_pipeline(
+                            model_type=select_model_type,
+                            model_params=model_params
+                        )
+
+                        evaluator = Evaluator(
+                            pipeline=pipeline,
+                            task_type="clustering"
+                        )
+
+                        metrics_df = evaluator.clustering_report(X)
+
+                        st.success("Model trained successfully!")
+
+                        st.markdown("---")
+                        st.text(
+                            "Result",
+                            text_alignment="center",
+                            width=1010
+                        )
+
+                        st.dataframe(metrics_df)
+
+                        # New feature: visualize the clusters (previously
+                        # `MetricPlot.clustering_visualization` was an
+                        # unimplemented stub, so clustering results had no
+                        # plot at all — only the metrics table above).
+                        with st.expander("Show Cluster Visualization", expanded=True):
+                            # Note: DBSCAN has no `.predict` method (only
+                            # `fit_predict`), so we read the labels that
+                            # `clustering_report`'s internal `fit_predict`
+                            # already assigned, rather than calling
+                            # `pipeline.predict(X)` (which would crash for
+                            # DBSCAN).
+                            cluster_labels = pipeline.named_steps["model"].labels_
+                            X_transformed = pipeline.named_steps["prep"].transform(X)
+
+                            st.plotly_chart(
+                                MetricPlot.clustering_visualization(
+                                    X=X_transformed,
+                                    labels=cluster_labels
+                                ),
+                                use_container_width=True
+                            )
+
+                    # ==================================
+                    # Classification / Regression
+                    # ==================================
+
                     else:
-                        y_train_encode = y_train
-                        y_test_encode = y_test
 
-                    # =========================
-                    # 2. Preprocessor
-                    # =========================
+                        X = df.drop(columns=[select_target])
+                        y = df[select_target]
 
-                    preprocessor = DataPreprocessor(
-                        num_cols=num_cols,
-                        cat_cols=cat_cols
-                    )
+                        num_cols = EDA.detect_numeric_type(X)
+                        cat_cols = EDA.detect_object_type(X)
 
-                    transformer = preprocessor.get_transformer(
-                        scaler_type=select_Scaler_type,
-                        impute=select_impute,
-                        num_impute_strategy=select_num_impute_strategy if select_num_impute_strategy else None,
-                        cat_impute_strategy=select_cat_impute_strategy if select_cat_impute_strategy else None,
-                        encoder_feature_type=select_feature_encoder
-                    )
-
-                    # =========================
-                    # 3. Build Pipeline
-                    # =========================
-
-                    pipeline_builder = ModelPipelineBuilder(
-                        preprocessor=transformer
-                    )
-
-                    pipeline = pipeline_builder.build_pipeline(
-                        model_type=select_model_type,
-                        model_params=model_params
-                    )
-
-                    # =========================
-                    # 4. Task Type
-                    # =========================
-
-                    task_type = ModelPipelineBuilder.MODEL_INFO[
-                        select_model_type
-                    ]
-
-                    # =========================
-                    # 5. Evaluator
-                    # =========================
-
-                    evaluator = Evaluator(
-                        pipeline=pipeline,
-                        task_type=task_type
-                    )
-
-                    # =========================
-                    # 6. Train + Evaluate
-                    # =========================
-
-                    metrics_df = evaluator.evaluate(
-                        X_train,
-                        y_train_encode,
-                        X_test,
-                        y_test_encode
-                    )
-                    # =========================
-                    # 7. Cross Validation (optional)
-                    # =========================
-
-                    cv_df = None
-
-                    if enable_cv:
+                        X_train, X_test, y_train, y_test = (
+                            DataPreprocessor.set_setting_split(
+                                x=X,
+                                y=y.to_numpy().ravel(),  # bug fix: pandas Series has no .ravel() on modern pandas
+                                test_size=select_test_size / 100,
+                                stratify=select_stratify
+                            )
+                        )
 
                         if select_target_encoder == "Label Encoder":
-                            y_cv = label_encoder.fit_transform(y)
+
+                            label_encoder = LabelEncoder()
+
+                            y_train_encode = label_encoder.fit_transform(
+                                y_train
+                            )
+
+                            y_test_encode = label_encoder.transform(
+                                y_test
+                            )
+
                         else:
-                            y_cv = y
 
-                        cv_df = evaluator.cross_validation(
-                            X=X,
-                            y=y_cv,
-                            cv=cv_folds
+                            y_train_encode = y_train
+                            y_test_encode = y_test
+
+                        preprocessor = DataPreprocessor(
+                            num_cols=num_cols,
+                            cat_cols=cat_cols
                         )
 
-                    # =========================
-                    # 8. Store Model
-                    # =========================
-                    trained_model = pipeline
-                    st.success("Model trained successfully!")
-                st.text("Result", text_alignment="center", width=1010)
-                st.markdown(
-                    """
-                    ---
-                    
-                    """
-                )
-                st.dataframe(metrics_df)
-                if enable_cv:
-                    st.dataframe(cv_df)
-                # ======= Confusion Matrix =======
-                if task_type == "classification":
-                    with st.expander("show Confusion Matrix"):
-                        st.plotly_chart(
-                            MetricPlot.plot_confusion_matrix(
-                                pipeline,
-                                X_test=X_test,
-                                y_test=y_test_encode
-                            )
+                        transformer = preprocessor.get_transformer(
+                            scaler_type=select_Scaler_type,
+                            impute=select_impute,
+                            num_impute_strategy=select_num_impute_strategy,
+                            cat_impute_strategy=select_cat_impute_strategy,
+                            encoder_feature_type=select_feature_encoder
                         )
-                    with st.expander("show roc curve"):
-                        st.plotly_chart(
-                            MetricPlot.plot_roc_curve(
-                                pipeline=pipeline,
-                                X_test=X_test,
-                                y_test=y_test_encode
-                            )
+
+                        pipeline = ModelPipelineBuilder(
+                            preprocessor=transformer
+                        ).build_pipeline(
+                            model_type=select_model_type,
+                            model_params=model_params
                         )
+
+                        task_type = ModelPipelineBuilder.MODEL_INFO[
+                            select_model_type
+                        ]
+
+                        evaluator = Evaluator(
+                            pipeline=pipeline,
+                            task_type=task_type
+                        )
+
+                        metrics_df = evaluator.evaluate(
+                            X_train,
+                            y_train_encode,
+                            X_test,
+                            y_test_encode
+                        )
+
+                        cv_df = None
+
+                        if enable_cv:
+
+                            if select_target_encoder == "Label Encoder":
+
+                                y_cv = label_encoder.fit_transform(y)
+
+                            else:
+
+                                y_cv = y
+
+                            cv_df = evaluator.cross_validation(
+                                X=X,
+                                y=y_cv,
+                                cv=cv_folds
+                            )
+
+                        st.success("Model trained successfully!")
+
+                        st.markdown("---")
+                        st.text(
+                            "Result",
+                            text_alignment="center",
+                            width=1010
+                        )
+
+                        st.dataframe(metrics_df)
+
+                        if cv_df is not None:
+                            st.dataframe(cv_df)
+
+                        # =============================
+                        # Classification Plots
+                        # =============================
+
+                        if task_type == "classification":
+
+                            with st.expander(
+                                    "Show Confusion Matrix"
+                            ):
+
+                                st.plotly_chart(
+                                    MetricPlot.plot_confusion_matrix(
+                                        pipeline=pipeline,
+                                        X_test=X_test,
+                                        y_test=y_test_encode
+                                    )
+                                )
+
+                            with st.expander(
+                                    "Show ROC Curve"
+                            ):
+
+                                st.plotly_chart(
+                                    MetricPlot.plot_roc_curve(
+                                        pipeline=pipeline,
+                                        X_test=X_test,
+                                        y_test=y_test_encode
+                                    )
+                                )
+
+                            with st.expander(
+                                    "Learning Curve"
+                            ):
+
+                                st.plotly_chart(
+                                    MetricPlot.plot_learning_curve(
+                                        pipeline=pipeline,
+                                        X=X,
+                                        y=y.to_numpy().ravel(),  # bug fix: pandas Series has no .ravel() on modern pandas
+                                        cv=5,
+                                        scoring="accuracy"
+                                    )
+                                )
+
+                        # =============================
+                        # Regression Plots
+                        # =============================
+
+                        elif task_type == "regression":
+
+                            with st.expander(
+                                    "Actual vs Predicted"
+                            ):
+
+                                st.plotly_chart(
+                                    MetricPlot.plot_regression_fit(
+                                        pipeline=pipeline,
+                                        X_test=X_test,
+                                        y_test=y_test_encode
+                                    ),
+                                    use_container_width=True
+                                )
+
+                            with st.expander(
+                                    "Learning Curve"
+                            ):
+
+                                st.plotly_chart(
+                                    MetricPlot.plot_learning_curve(
+                                        pipeline=pipeline,
+                                        X=X,
+                                        y=y.to_numpy().ravel(),  # bug fix: pandas Series has no .ravel() on modern pandas
+                                        cv=5
+                                    )
+                                )
+                # if "save_model_clicked" not in st.session_state:
+                #     st.session_state.save_model_clicked = False
+                #
+                #
+                # def save_model_action():
+                #     st.session_state.save_model_clicked = True
+
+                # with st.expander("Save model", expanded=True):
+                #
+                #     st.button(
+                #         "Save Model",
+                #         use_container_width=True,
+                #         on_click=save_model_action
+                #     )
+                #
+                #     if st.session_state.save_model_clicked:
+                #         with st.spinner("Saving model..."):
+                #             save_model(pipeline=pipeline)
+                #
+                #         st.success("Model saved successfully ✅")
+                #         st.session_state.save_model_clicked = False
 
 
 else:
