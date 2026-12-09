@@ -6,6 +6,7 @@ venv/
 Data/
 *.joblib
 .streamlit/secrets.toml
+<<<<<<< HEAD
 
 .env
 .env.local
@@ -19,3 +20,5 @@ playwright-report/
 *.db
 .idea/
 next-env.d.ts
+=======
+>>>>>>> e60aefa4b6f6eb1bb04ae650ec7fd9ff735bab8b
