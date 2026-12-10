@@ -2,7 +2,10 @@
 
 **A local machine learning workspace for tabular data, from exploratory analysis to reproducible experiments.**
 
-[![Quality checks](https://github.com/HosseinHeydari2004/Data-Science-Laboratory/actions/workflows/quality.yml/badge.svg)](https://github.com/HosseinHeydari2004/Data-Science-Laboratory/actions/workflows/quality.yml)
+![ML Lablator demo](docs/screenshots/ML-Lablator-Demo.gif)
+
+---
+
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
 [![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=node.js&logoColor=white)](https://nodejs.org/en/download)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
@@ -11,7 +14,6 @@
 
 [Windows without Docker](#windows-powershell-without-docker) · [macOS and Linux](#macos-and-linux-without-docker) · [Docker Compose](#docker-compose) · [Troubleshooting](#troubleshooting)
 
-![EDA Studio overview with dataset profiling and chart recommendations](docs/screenshots/eda-overview.png)
 
 ## What you can do
 
