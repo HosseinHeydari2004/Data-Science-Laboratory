@@ -272,4 +272,3 @@ feature gap rather than a bug, but see the suggestions below.
 9. **Class imbalance handling** — given your recurring interest in
    `RandomUnderSampler`/`SMOTE`, this would fit naturally as an optional
    preprocessing step alongside scaling/encoding on the Model Training page.
->>>>>>> e60aefa4b6f6eb1bb04ae650ec7fd9ff735bab8b
