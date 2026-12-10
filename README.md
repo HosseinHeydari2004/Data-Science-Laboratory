@@ -2,7 +2,9 @@
 
 **A local machine learning workspace for tabular data, from exploratory analysis to reproducible experiments.**
 
-![ML Lablator demo](docs/screenshots/ML-Lablator-Demo.gif)
+---
+
+![ML Lablator demo](docs/ML-Lablator-Demo.gif)
 
 ---
 
