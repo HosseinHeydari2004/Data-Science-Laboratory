@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # ML Lablator
 
 **Build. Experiment. Compare. Understand.**
