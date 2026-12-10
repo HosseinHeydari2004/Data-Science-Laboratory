@@ -41,6 +41,8 @@ export function useApi<T>(path: string | null, interval?: number) {
       const result = query.state.data as { status?: string; enabled?: boolean } | undefined;
       if (
         result?.enabled === false ||
+        (path?.startsWith("/jobs/") &&
+          ["completed", "failed", "cancelled"].includes(result?.status ?? "")) ||
         (path?.startsWith("/experiments/") &&
           ["completed", "failed", "cancelled"].includes(result?.status ?? ""))
       )

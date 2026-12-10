@@ -549,6 +549,7 @@ def train(frame, config, progress, *, fit_final=True, predictions=True, prepared
         values, details = evaluate(y[active], predicted, labels, prob)
         fold_numbers = np.repeat(np.arange(1, len(sample_parts) + 1), [len(part[0]) for part in sample_parts])
         confidence = prob.max(axis=1).tolist() if prob is not None else [None] * len(active)
+        probabilities_by_sample = prob.tolist() if prob is not None else [None] * len(active)
         samples = []
         for j, index in enumerate(active):
             actual, estimate = y[index], predicted[j]
@@ -559,6 +560,7 @@ def train(frame, config, progress, *, fit_final=True, predictions=True, prepared
                     "predicted": labels[estimate] if labels else float(estimate),
                     "fold": int(fold_numbers[j]),
                     "confidence": confidence[j],
+                    "probabilities": probabilities_by_sample[j],
                     "error": float(abs(estimate - actual)) if not labels else int(actual != estimate),
                 }
             )

@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.routing import APIRouter
 
 from . import data, exports, ml, performance, services, store
+from .eda.routes import router as eda_router
 from .schemas import Ablation, Config, Explanation, Label, Preparation, Study
 
 app = FastAPI(title="ML Lablator API", version="2.0.0")
@@ -541,4 +542,5 @@ async def batch(identifier: str, file: UploadFile = File(), export: bool = False
     }
 
 
+api.include_router(eda_router)
 app.include_router(api)

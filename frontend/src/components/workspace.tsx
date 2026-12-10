@@ -59,6 +59,10 @@ const Datasets = dynamic(() => import("./datasets").then((module) => module.Data
   loading: Pending,
   ssr: false,
 });
+const EdaStudio = dynamic(() => import("./eda/studio").then((module) => module.EdaStudio), {
+  loading: Pending,
+  ssr: false,
+});
 const Prepare = dynamic(() => import("./datasets").then((module) => module.Prepare), {
   loading: Pending,
   ssr: false,
@@ -104,6 +108,7 @@ export type Context = {
   datasets: Dataset[];
   dataset?: Dataset;
   setDataset: (id: string) => void;
+  prepareRows: (datasetId: string, version: string, rows: number[]) => void;
   go: (page: string, detail?: string) => void;
   openRun: (id: string) => void;
   trainFrom: (config: Config) => void;
@@ -117,6 +122,7 @@ const groups = [
     items: [
       ["overview", "Overview", LayoutDashboard],
       ["datasets", "Datasets", Database],
+      ["eda", "EDA Studio", ChartNoAxesCombined],
       ["prepare", "Prepare", SlidersHorizontal],
       ["train", "Train", Zap],
       ["experiments", "Experiments", FlaskConical],
@@ -184,6 +190,11 @@ function Shell() {
   const [datasetId, setDataset] = useState("");
   const [toast, setToast] = useState("");
   const [template, setTemplate] = useState<Config>();
+  const [preparation, setPreparation] = useState<{
+    datasetId: string;
+    version: string;
+    rows: number[];
+  }>();
   const cache = useQueryClient();
   const datasets = useApi<Dataset[]>("/datasets");
   const health = useApi<{ status: string }>("/health", 10000);
@@ -238,9 +249,28 @@ function Shell() {
     },
     [go],
   );
+  const prepareRows = useCallback(
+    (datasetId: string, version: string, rows: number[]) => {
+      setDataset(datasetId);
+      setPreparation({ datasetId, version, rows });
+      go("prepare", "selection");
+    },
+    [go],
+  );
   const all = useMemo(() => datasets.data ?? [], [datasets.data]);
   const dataset = all.find((row) => row.id === datasetId) ?? all[0];
-  const context = { datasets: all, dataset, setDataset, go, openRun, trainFrom, refresh, notify, theme };
+  const context = {
+    datasets: all,
+    dataset,
+    setDataset,
+    prepareRows,
+    go,
+    openRun,
+    trainFrom,
+    refresh,
+    notify,
+    theme,
+  };
   const [page, detail] = route;
   const title =
     navigation.find((item) => item[0] === page)?.[1] ??
@@ -256,8 +286,23 @@ function Shell() {
     case "datasets":
       content = <Datasets key={detail} context={context} importOpen={detail === "upload"} />;
       break;
+    case "eda":
+      content = <EdaStudio key={detail} entry={detail} context={context} />;
+      break;
     case "prepare":
-      content = <Prepare context={context} />;
+      content = (
+        <Prepare
+          key={detail}
+          context={context}
+          initialRows={
+            detail === "selection" &&
+            preparation?.datasetId === dataset?.id &&
+            preparation?.version === dataset?.current
+              ? preparation?.rows
+              : undefined
+          }
+        />
+      );
       break;
     case "train":
       content = (

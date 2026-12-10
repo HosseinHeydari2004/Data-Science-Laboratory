@@ -13,3 +13,16 @@ Captured in Chromium against the running application with deterministic sensor d
 | Delivery | [Model registry](model-registry.png) · [Prediction playground](prediction-playground.png) |
 
 Regenerate with the commands in [the project README](../../README.md#demo-and-api).
+
+## EDA Studio
+
+These captures use the running app and reproducible synthetic cloud-rate and market-price tables.
+
+| View | Capture |
+| --- | --- |
+| Overview and recommendations | [Dark](eda-overview.png) |
+| Chart configuration and source rows | [Chart Builder](eda-chart-builder.png) |
+| OHLC analysis | [Price & Finance](eda-price-analysis.png) |
+| Saved charts and layout | [Dashboard in light mode](eda-dashboard-light.png) |
+
+Regenerate with the screenshot command in the [EDA Studio guide](../EDA_STUDIO.md#verify-locally).

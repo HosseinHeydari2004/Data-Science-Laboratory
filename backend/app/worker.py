@@ -7,6 +7,8 @@ import signal
 import time
 
 from . import performance, services, store
+from .eda.engine import worker_analysis
+from .eda.model_charts import model_chart_job
 
 logger = logging.getLogger(__name__)
 
@@ -39,7 +41,13 @@ def execute(job):
     try:
         if experiment:
             store.change("experiment", experiment, {}, status="running", expected="queued")
-        operations = {"training": services.train_job, "optimize": services.optimize, "explain": services.explain}
+        operations = {
+            "training": services.train_job,
+            "optimize": services.optimize,
+            "explain": services.explain,
+            "eda": worker_analysis,
+            "eda_model": model_chart_job,
+        }
         result = operations[job["kind"]](job["payload"], progress)
         if experiment:
             store.persist_evaluation(experiment, result)

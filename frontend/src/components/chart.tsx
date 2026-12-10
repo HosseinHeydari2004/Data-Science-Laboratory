@@ -1,7 +1,15 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+
+type PickEvent = { points?: { customdata?: unknown; data?: { meta?: unknown } }[] };
+type PlotElement = HTMLDivElement & {
+  on?: (event: string, handler: (value: PickEvent) => void) => void;
+  removeListener?: (event: string, handler: (value: PickEvent) => void) => void;
+};
+export type ChartTools = { download: (format: "png" | "svg") => Promise<void> };
 
 type Plot = {
+  downloadImage: (element: HTMLDivElement, options: object) => Promise<void>;
   react: (element: HTMLDivElement, data: object[], layout: object, config: object) => Promise<void>;
   purge: (element: HTMLDivElement) => void;
 };
@@ -29,13 +37,21 @@ export function Chart({
   layout,
   height = 265,
   theme = "dark",
+  tools,
+  onPick,
 }: {
   data: object[];
   layout?: Record<string, unknown>;
   height?: number;
   theme?: string;
+  tools?: RefObject<ChartTools | null>;
+  onPick?: (ids: number[]) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<PlotElement>(null);
+  const selection = useRef(onPick);
+  useEffect(() => {
+    selection.current = onPick;
+  }, [onPick]);
   const active = useRef<Plot>(null);
   const [visible, setVisible] = useState(false);
   useEffect(() => {
@@ -61,11 +77,23 @@ export function Chart({
     const gridcolor = light ? "#e5e8f0" : "#282838";
     const text = light ? "#555867" : "#9395ab";
     const { xaxis, yaxis, ...overrides } = layout ?? {};
-    void chartLibrary(data).then((plotly) => {
+    function select(event: PickEvent) {
+      const ids = [
+        ...new Set(
+          (event.points ?? [])
+            .filter(
+              (point) => point.data?.meta === "source-rows" && typeof point.customdata === "number",
+            )
+            .map((point) => Number(point.customdata)),
+        ),
+      ].slice(0, 100);
+      if (ids.length) selection.current?.(ids);
+    }
+    void chartLibrary(data).then(async (plotly) => {
       if (mounted) {
         if (active.current !== plotly) active.current?.purge(element);
         active.current = plotly;
-        return plotly.react(
+        await plotly.react(
           element,
           data,
           {
@@ -82,14 +110,35 @@ export function Chart({
             legend: { orientation: "h", y: -0.18 },
             ...overrides,
           },
-          { responsive: true, displaylogo: false, displayModeBar: "hover" },
+          {
+            responsive: true,
+            displaylogo: false,
+            displayModeBar: "hover",
+            toImageButtonOptions: { format: "png", scale: 2 },
+          },
         );
+        if (!mounted) return;
+        element.on?.("plotly_click", select);
+        element.on?.("plotly_selected", select);
+        if (tools)
+          tools.current = {
+            download: async (format) => {
+              await plotly.downloadImage(element, {
+                format,
+                filename: "eda-chart",
+                scale: format === "png" ? 2 : 1,
+              });
+            },
+          };
       }
     });
     return () => {
       mounted = false;
+      element.removeListener?.("plotly_click", select);
+      element.removeListener?.("plotly_selected", select);
+      if (tools) tools.current = null;
     };
-  }, [data, layout, height, theme, visible]);
+  }, [data, layout, height, theme, visible, tools]);
   useEffect(() => {
     const element = ref.current;
     return () => {

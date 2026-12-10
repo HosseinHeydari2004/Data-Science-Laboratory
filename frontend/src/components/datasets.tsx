@@ -154,9 +154,16 @@ export function Datasets({ context, importOpen = false }: { context: Context; im
         title="Dataset explorer"
         subtitle="Inspect schemas, distributions and individual records before training."
         actions={
-          <Button variant="primary" onClick={() => setUploadOpen(!uploadOpen)}>
-            <UploadCloud size={16} /> Upload dataset
-          </Button>
+          <>
+            {selected && activeVersion && (
+              <Button onClick={() => context.go("eda", `${selected.id}.${activeVersion}`)}>
+                Open in EDA Studio
+              </Button>
+            )}
+            <Button variant="primary" onClick={() => setUploadOpen(!uploadOpen)}>
+              <UploadCloud size={16} /> Upload dataset
+            </Button>
+          </>
         }
       />
       <ErrorBox error={error} />
@@ -695,8 +702,10 @@ function valueOf(value: string) {
   }
 }
 type Preview = Version & { sample: Row[] };
-export function Prepare({ context }: { context: Context }) {
-  const [plan, setPlan] = useState<Operation[]>([]);
+export function Prepare({ context, initialRows }: { context: Context; initialRows?: number[] }) {
+  const [plan, setPlan] = useState<Operation[]>(
+    initialRows?.length ? [{ kind: "remove_rows", value: initialRows }] : [],
+  );
   const [preview, setPreview] = useState<Preview>();
   const [error, setError] = useState<unknown>();
   const [busy, setBusy] = useState(false);
