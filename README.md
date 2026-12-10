@@ -1,197 +1,274 @@
 # ML Lablator
 
-**A local machine learning workspace for tabular data, from exploratory analysis to reproducible experiments.**
+**Build. Experiment. Compare. Understand.**
 
-[![Quality checks](https://github.com/HosseinHeydari2004/Data-Science-Laboratory/actions/workflows/quality.yml/badge.svg)](https://github.com/HosseinHeydari2004/Data-Science-Laboratory/actions/workflows/quality.yml)
-[![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
-[![Node.js 24](https://img.shields.io/badge/Node.js-24-339933?logo=node.js&logoColor=white)](https://nodejs.org/en/download)
-[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Next.js](https://img.shields.io/badge/UI-Next.js-000000?logo=next.js&logoColor=white)](https://nextjs.org/)
-[![EDA charts](https://img.shields.io/badge/EDA-156%20data%20charts-6D4AFF)](docs/VISUALIZATION_CATALOG.md)
+ML Lablator is a local machine learning workspace for tabular data. Import a dataset, prepare immutable versions, train estimators and trace each score back to the configuration and samples that produced it.
 
-[Windows without Docker](#windows-powershell-without-docker) · [macOS and Linux](#macos-and-linux-without-docker) · [Docker Compose](#docker-compose) · [Troubleshooting](#troubleshooting)
+![ML Lablator overview](docs/screenshots/overview-dark.png)
 
-![EDA Studio overview with dataset profiling and chart recommendations](docs/screenshots/eda-overview.png)
+## From a dataset to an experiment
 
-## What you can do
+1. **Explore** CSV, TSV, Excel or Parquet datasets. Inspect server-paginated records, missing values, distributions and correlations.
+2. **Prepare** deterministic edits, preview their effect and commit a dataset version. Restore earlier versions through the lineage panel.
+3. **Train** a supervised model with fold-local preprocessing or explore structure with clustering and dimensionality reduction.
+4. **Compare** compatible evaluation groups. The leaderboard uses cross-validation scores. The error-analysis workspace traces predictions back to stable sample IDs.
+5. **Explain and deliver** with SHAP, Optuna studies, a model registry, single or batch inference and reproducible notebook bundles.
 
-| Workspace | What it does |
+| Capability | Supported |
 | --- | --- |
-| **Datasets and Prepare** | Import CSV, TSV, Excel or Parquet, inspect rows, and apply preparation recipes to create immutable dataset versions. |
-| **EDA Studio** | Profile a dataset, investigate missing data and outliers, run statistical tests, and analyze relationships, time series, cloud rates or OHLC data. Build and save dashboards with shared filters and inspect the source rows behind supported chart marks. |
-| **Train and Experiments** | Fit classification and regression pipelines with holdout, cross-validation, grouped or temporal splits. Compare compatible runs, inspect prediction errors and run Optuna searches. |
-| **Clustering and Ablation Lab** | Explore clusters and dimensionality reductions. Compare a baseline with variants that change one factor and share the same evaluation split. |
-| **Explainability, Model Registry and Predict** | Inspect SHAP explanations, register trained models, and run single or batch predictions. |
+| Classification | Logistic regression, random forest, decision tree, KNN, SVM, Gaussian naive Bayes, AdaBoost, Extra Tree, Extra Trees, gradient boosting, XGBoost, LightGBM and MLP |
+| Regression | Linear, Ridge, Lasso, ElasticNet, random forest, decision tree, KNN, SVR, gradient boosting, AdaBoost, Extra Tree, Extra Trees, XGBoost, LightGBM and MLP |
+| Unsupervised | K-Means, DBSCAN, agglomerative clustering and Gaussian mixtures. PCA, t-SNE and UMAP for visualization |
+| Validation | Holdout, stratified holdout, K-Fold, stratified K-Fold, grouped and temporal splits |
+| Processing | Simple and KNN imputation, scaling, one-hot and ordinal encoding, fold-local target encoding, variance filtering and polynomial features |
 
-EDA exports include PNG, SVG, chart and source CSV, HTML reports, printable PDF summaries, Jupyter notebooks and dashboard JSON. Exported reports pin the dataset version. See the [EDA guide](docs/EDA_STUDIO.md) for supported PDF figures and the [gallery](docs/screenshots/README.md#eda-studio) for dashboard and price-analysis screenshots.
+## Ablation Lab
+
+Choose a completed supervised experiment and change one factor such as scaling, imputation, encoding, a feature or an eligible estimator parameter. Each variant keeps the baseline's dataset version, target, validation settings and seed. The comparison checks the split fingerprint before showing paired deltas.
+
+![Ablation Lab](docs/screenshots/ablation-lab.png)
+
+See the [application gallery](docs/screenshots/README.md) for recording, evaluation, explanation and prediction screens.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    Browser["Next.js workspace"] --> API["FastAPI REST and events"]
+    API --> DB["SQLite or PostgreSQL"]
+    Worker["Python worker"] --> DB
+    API --> Files["Parquet and Joblib storage"]
+    Worker --> Files
+    Worker --> ML["Scikit-learn, SHAP and Optuna"]
+```
+
+| Path | Responsibility |
+| --- | --- |
+| `frontend/src/components/` | Typed workspace, TanStack queries and tables, Plotly charts and experiment forms |
+| `backend/app/` | Versioned API, deterministic preparation, estimator pipelines, persisted jobs and exports |
+| `backend/migrations/` | Alembic schema |
+| `backend/tests/`, `frontend/tests/` | Backend and browser workflow tests |
+| `examples/`, `scripts/` | Deterministic datasets, demo seeding and screenshot automation |
 
 ## Run locally
 
-Start from the project snapshot that includes EDA Studio and contains the `backend/` and `frontend/` directories. If you received the source ZIP, extract it first and open the extracted project folder.
+### Docker Compose
 
-The local setup uses **Python 3.12**, **Node.js 24 with npm**, and SQLite by default. Run the API, the Worker for jobs such as training, and the frontend in separate terminals. Keep all three running while the application is open.
+Install Docker with the Compose plugin, then run:
 
-### Windows PowerShell without Docker
-
-Open each PowerShell window at the **project root**, where `backend` and `frontend` are next to each other. The commands use the virtual environment's Python directly, so PowerShell activation is optional.
-
-**Window 1 — install the backend, migrate the database and start the API**
-
-```powershell
-py -3.12 --version
-if (-not (Test-Path .\.venv\Scripts\python.exe)) { py -3.12 -m venv .venv }
-.\.venv\Scripts\python.exe -m pip install -r .\backend\requirements.txt
-Set-Location .\backend
-..\.venv\Scripts\python.exe -m alembic upgrade head
-..\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+```sh
+docker compose up --build
 ```
 
-Wait until Uvicorn reports `Application startup complete`. Run the migration again after updating the project and before restarting the Worker.
+Open [the workspace](http://localhost:3000) or [the interactive API reference](http://localhost:8000/docs). The backend migrates the database before the worker starts. The named volume stores the database and artifacts.
 
-**Window 2 — start the Worker**
+### Python and Node.js
 
-```powershell
-Set-Location .\backend
-..\.venv\Scripts\python.exe -m app.worker
-```
+Use Python 3.12 and Node.js 24.
 
-**Window 3 — install and start the frontend**
-
-```powershell
-node --version
-npm.cmd --version
-Set-Location .\frontend
-npm.cmd ci
-npm.cmd run dev
-```
-
-If you use a portable Node.js ZIP and the version checks fail, add the **folder containing `node.exe` and `npm.cmd`** to the current PowerShell session. Replace the example path with your extracted directory, then rerun the frontend commands from the root.
-
-```powershell
-$env:Path = "D:\Tools\node-v24-win-x64;$env:Path"
-```
-
-Once dependencies are installed, later runs can skip `npm.cmd ci` until the dependencies change.
-
-### macOS and Linux without Docker
-
-Start each terminal at the project root.
-
-**Terminal 1 — API and database migration**
-
-```bash
-python3.12 -m venv .venv
-.venv/bin/python -m pip install -r backend/requirements.txt
+```sh
+python -m venv .venv
+source .venv/bin/activate
+pip install -r backend/requirements.txt
 cd backend
-../.venv/bin/python -m alembic upgrade head
-../.venv/bin/python -m uvicorn app.main:app --port 8000
+python -m alembic upgrade head
+python -m uvicorn app.main:app --port 8000
 ```
 
-**Terminal 2 — Worker**, after API startup
+Run the worker in a second terminal and the frontend in a third terminal:
 
-```bash
+```sh
 cd backend
 ../.venv/bin/python -m app.worker
 ```
 
-**Terminal 3 — frontend**
-
-```bash
-node --version
-npm --version
+```sh
 cd frontend
 npm ci
 npm run dev
 ```
 
-### Docker Compose
+Both Python processes must use the same database and artifact directory. Start them from `backend/` with default settings, or set identical environment variables for both.
 
-With Docker and the Compose plugin installed, run this from the project root:
+| Variable | Default |
+| --- | --- |
+| `LAB_STORAGE` | `storage` relative to the backend working directory |
+| `LAB_DATABASE_URL` | SQLite database under `LAB_STORAGE`. Use a `postgresql+psycopg://` URL for PostgreSQL |
+| `LAB_MAX_UPLOAD_MB` | 24 |
+| `LAB_MAX_ROWS` | 100000 |
+| `LAB_WORKERS` | 1 within a single worker process |
+| `LAB_ORIGINS` | Loopback origins on port 3000 |
+| `LAB_API_URL` | `http://127.0.0.1:8000` for local Next.js rewrites. Set before building |
+
+## Demo and API
+
+Run the services against a fresh database. Generate example inputs with `python examples/generate.py /tmp/lablator-samples`, or seed and execute the full demo against the running stack:
+
+```sh
+pip install httpx playwright
+python -m playwright install chromium
+python scripts/seed_demo.py > /tmp/lablator-demo.json
+python scripts/capture_screenshots.py /tmp/lablator-demo.json
+```
+
+The versioned API lives under `/api/v1`. Job state streams through `GET /api/v1/jobs/{id}/events`. Algorithms and parameter schemas are discoverable through `/algorithms` and `/parameters`. Use the OpenAPI interface to explore requests and responses.
+
+## Reproducibility
+
+A trained artifact carries preprocessing and the estimator in one pipeline. For supervised evaluation, transformations fit within each training partition, including preprocessing during ablation and optimization. Held-out scoring uses a pipeline fitted on development rows. Cross-validation scores use out-of-fold predictions, after which the final pipeline refits on all eligible samples. Optuna consumes cross-validation metrics and leaves any separately reserved external test data outside the study. Grouped and temporal splits preserve their boundaries. Target encoding is disabled for grouped and temporal validation because its internal cross-fitting does not preserve those boundaries.
+
+The experiment export preserves the configuration, dependency versions, dataset hash and split hash. The notebook bundle includes the exact Parquet version and validates the notebook format on generation. Identical configurations can yield slightly different results across software versions or hardware.
+
+## Development and contribution
+
+```sh
+pip install pytest ruff httpx
+(cd backend && ruff check . && ruff format --check . && pytest -q && alembic check)
+(cd frontend && npm run lint && npm run format:check && npm run typecheck && npm run build)
+(cd frontend && npm test)
+```
+
+Run the browser test with the API, worker and frontend serving a writable local workspace. Include reproducible dataset and split details in pull requests that change evaluation behavior. The previous Streamlit source remains available in the repository as a reference and legacy entry point. This repository does not currently declare a license.
+
+## Performance
+
+The performance pass reduces work across dataset reads, experiment history and the browser. See [measured before-and-after results and resource settings](docs/PERFORMANCE.md) for reproduction commands and full results.
+
+On the 1M-row synthetic CSV, upload measured **11,059.7 → 2,104.4 ms** and peak process RSS moved from **1,799 to 1,182 MiB**. Production Overview transferred **1,601.4 → 553.3 KiB** of JavaScript. The test exercised dataset exploration. Training retains its separate row ceiling.
+
+## Scope and limitations
+
+ML Lablator is designed for local or trusted self-hosted use. Public or multi-user deployment requires authentication, authorization, isolation and operational hardening. The worker supervisor stops isolated job processes on cancellation or when their configured deadline expires. The worker recovers interrupted jobs as failed, and users can retry them as new jobs. PostgreSQL runs through SQLAlchemy and Alembic. See the [engineering notes](docs/engineering.md) for the implementation and verification status.
+=======
+# ML_Lablator
+
+A Streamlit app for interactive **Exploratory Data Analysis** and
+**Machine Learning model training** on any tabular dataset you upload —
+no code required.
+
+## Features
+
+- **Upload** a CSV/Excel file and browse it (Home page).
+- **EDA page**: missing-value / duplicate / outlier detection and cleanup,
+  dtype fixes (including automatic date-column detection), manual data
+  selection (by row/column slice, filter, text search, or pandas query),
+  descriptive statistics, and a large library of Seaborn/Plotly charts.
+- **Model Training page**: build a preprocessing + model pipeline
+  (scaling, encoding, imputation), train any of 24 classification /
+  regression / clustering algorithms with a UI-generated hyperparameter
+  form, evaluate with train/test split and optional k-fold cross
+  validation, and inspect confusion matrix / ROC curve / learning curve /
+  actual-vs-predicted / cluster scatter plots.
+
+## Project layout
+
+```
+main_page.py                 # st.navigation entry point
+app/pages/
+    home_page.py              # file upload / landing page
+    page_2.py                 # Exploratory Data Analysis
+    page_3.py                 # Model Training
+Core/
+    eda.py                     # EDA, handle_MissingValue, handle_outliers, data_manipulation
+    Preprocessor.py            # DataPreprocessor: scaling/encoding/imputation + train/test split
+    model_trainer.py           # ModelPipelineBuilder + ModelParameterFactory (hyperparameter UI)
+    evaluator.py                # Evaluator: fit/predict/evaluate/cross-validate any task type
+components/
+    charts.py                  # seaborn_chart, plotly_charts — reusable plot builders
+    metrics_plots.py           # MetricPlot — confusion matrix / ROC / learning curve / clusters
+Untils/
+    Until.py                    # save_data / save_model helpers
+```
+
+## Setup
 
 ```bash
-docker compose up --build
+python -m venv .venv
+source .venv/bin/activate        # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run main_page.py
 ```
 
-Compose migrates the database before starting the Worker. The workspace volume holds the default database and artifacts across restarts. To stop the services while retaining that volume, run `docker compose down`.
+## Changelog — bug-fix & refactor pass (2026-08-09)
 
-### Open the app and run a first analysis
+This pass focused on: (1) fixing real, verified bugs, (2) documenting every
+public class/function that lacked a docstring, and (3) turning two
+already-half-built features into working ones, without changing the
+app's overall structure or UI flow.
 
-| Service | URL |
-| --- | --- |
-| Workspace | [localhost:3000](http://localhost:3000) |
-| API documentation | [localhost:8000/docs](http://localhost:8000/docs) |
-| API health check | [localhost:8000/api/v1/health](http://localhost:8000/api/v1/health) |
+### Bugs fixed
 
-1. Upload a file from **Datasets** and select **Open in EDA Studio**.
-2. Explore **Overview**, choose a chart and apply a filter or select a target. Save your layout in **Saved Dashboards**.
-3. Open **Prepare** to create a cleaned dataset version. Open **Train** to select features, a model and an evaluation split.
-4. Use **Experiments** to compare results or **EDA Report** in EDA Studio to export the analysis.
+| # | File | Issue | Fix |
+|---|------|-------|-----|
+| 1 | `Untils/Until.py` | `"Data\Proccessed_data"` is a Windows-only literal path (backslash isn't a separator on Linux/macOS), so `save_data` silently wrote to the wrong folder off Windows. | Rebuilt with `os.path.join`; also removed unused imports. |
+| 2 | `Core/eda.py` — `change_dtype_datetime64` | `check_date_object` returns either `False` or `(True, col_name)`. The caller did `ch, data_col = check_date_object(...)` unconditionally, which raises `TypeError: cannot unpack non-iterable bool object` whenever no date column is found. | Now checks `isinstance(result, tuple)` before unpacking, and always returns the DataFrame (previously fell through to `None` in that branch). |
+| 3 | `Core/eda.py` — `check_dtype_column` | Fell through to an implicit `return None` for any dtype that isn't `object` or `number` (e.g. `bool`, `datetime64`). Callers treat the result as a 0/1 flag (`== 0` → text filter, else → numeric filter), so `None` silently took the *numeric* branch and broke on boolean/date columns. | Non-object dtypes now explicitly return `1`. |
+| 4 | `Core/model_trainer.py` — `ModelParameterFactory.PARAMS_FACTORY` | The **"Extra Tree"** classifier had no entry in this mapping (only its regressor twin did), even though its hyperparameter function `extra_tree` was already implemented. Selecting it in the UI silently trained with library defaults and no visible controls. | Added the missing `"Extra Tree": extra_tree` entry. |
+| 5 | `Core/model_trainer.py` — `logistic_regression`, `elasticnet` | `l1_ratio` sliders allowed `0.0–20.0`; scikit-learn requires `[0.0, 1.0]` and raises `ValueError` above that. | Sliders now capped at `1.0`. |
+| 6 | `Core/model_trainer.py` — `Neural_Network_regressor` | An `alpha` slider was given `key=""` (empty string), risking a duplicate/empty widget key collision. | Given a unique key. |
+| 7 | `Core/evaluator.py` — `Evaluator.evaluate` | AUC was always computed as `roc_auc_score(y_test, predict_proba[:, 1])`, which only works for binary classification; any 3+-class target raised `ValueError`. | Branches on the number of classes: binary keeps the original behavior, multiclass uses `roc_auc_score(..., multi_class="ovr", average="weighted")`. |
+| 8 | `app/pages/page_3.py` | `y.ravel()` was called on a `pandas.Series` in three places. `Series.ravel()` was removed in modern pandas (crashes with `AttributeError` on pandas ≥ 2.x, confirmed against pandas 3.0). | Replaced with `y.to_numpy().ravel()`. |
+| 9 | `app/pages/page_2.py` | A caught exception (`except Exception as E`) discarded `E` and showed a generic message, unlike every other error handler on the page, making failures hard to diagnose. | The message now includes `{E}`. |
+| 10 | `app/pages/page_2.py` | 4 f-strings had no placeholders (harmless but misleading — flagged by `ruff` as F541). | Cleaned up. |
+| 11 | `Core/Preprocessor.py` — `get_config_df` | The local dict was named `data`, shadowing the `data: DataFrame` parameter. It happened to work (Python evaluates the right-hand side before rebinding the name) but was confusing and fragile to future edits. | Renamed to `config_rows`. |
 
-To generate deterministic demo CSVs on Windows, run the following from the project root. On macOS or Linux, use `.venv/bin/python examples/generate.py ./samples`.
+All fixes were verified with a small functional test script (constructing
+real pipelines, evaluating a 3-class classifier, converting a date column,
+etc.) — see the bottom of this section for the kind of checks that were run.
 
-```powershell
-.\.venv\Scripts\python.exe .\examples\generate.py .\samples
-```
+### Previously unfinished features, now completed
 
-## Data and configuration
+- **`MetricPlot.clustering_visualization`** was an empty `pass` stub — the
+  Model Training page showed a metrics *table* for K-Means/DBSCAN but no
+  plot. It's now implemented: a 2D scatter of the clustered points
+  (PCA-projected when there are more than 2 features), colored by cluster,
+  with DBSCAN's noise points (label `-1`) shown separately. Wired into
+  `page_3.py` under a new "Show Cluster Visualization" expander.
+- **Learning curve confidence bands**: `plot_learning_curve` was already
+  computing `train_std`/`val_std` (flagged as unused by `ruff`) but never
+  plotting them. It now draws a shaded ±1 standard-deviation band around
+  each curve, which is the standard way to show cross-validation noise on
+  a learning curve.
 
-Start the API and Worker from `backend/` so they use the same default SQLite file at `backend/storage/lab.db`. If you set a custom database or storage path, use the same values for the API, migration command and Worker. Keep the storage directory with the database when moving a workspace because it also contains dataset and model artifacts.
+### Known limitation intentionally left as-is
 
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `LAB_STORAGE` | `storage` relative to the backend working directory | Stores datasets, models and the default SQLite database |
-| `LAB_DATABASE_URL` | SQLite under `LAB_STORAGE` | Optionally accepts a PostgreSQL URL such as `postgresql+psycopg://user:password@host/database` |
-| `LAB_API_URL` | `http://127.0.0.1:8000` for native runs | Backend target for Next.js. Set it before starting or building the frontend if the API address changes. |
-| `LAB_MAX_UPLOAD_MB` / `LAB_MAX_ROWS` | `24` / `100000` | Upload size and dataset row limits |
-| `LAB_WORKERS` / `LAB_THREADS` | `1` / `1` | Background worker concurrency and numeric thread limits |
-| `LAB_JOB_TIMEOUT_SECONDS` | `1800` | Background job timeout in seconds |
-| `LAB_EDA_POINTS` / `LAB_EDA_HEAVY_ROWS` | `3500` / `8000` | Point-display and expensive analysis budgets |
-| `LAB_MONITORING` | `0` | Enables optional runtime monitoring when set to `1` |
+`Core/eda.py`'s `handle_MissingValue.fill_SimpleImputer` (a fully
+implemented, documented method for imputing missing values with
+scikit-learn's `SimpleImputer`) is not called anywhere in `page_2.py` —
+the EDA page currently only offers row/column *deletion* for missing
+values, not imputation. This wasn't touched in this pass since it's a
+feature gap rather than a bug, but see the suggestions below.
 
-## Troubleshooting
+## Suggested next features
 
-| Symptom | Fix |
-| --- | --- |
-| `.\.venv\Scripts\python.exe` is unrecognized inside `backend` | Use `..\.venv\Scripts\python.exe`. If `(.venv)` is already active, `python -m app.worker` also works. |
-| SQLite reports `no such table: records` | From `backend/`, run `..\.venv\Scripts\python.exe -m alembic upgrade head` on Windows or `../.venv/bin/python -m alembic upgrade head` on macOS/Linux. Check that both processes use the same storage and database settings, then restart the Worker. |
-| `node` or `npm.cmd` is unrecognized | Add the exact directory containing `node.exe` and `npm.cmd` to PATH and verify with the version commands before proceeding. |
-| pip reports `No matching distribution found` for Plotly | Confirm Python 3.12 and check the preceding pip network/index output. If your network allows PyPI, retry the full requirements install with the command below. |
-| The app opens but jobs stay queued | Check that the Worker window is running and shares the API's database and storage. Check the API health URL. |
-
-```powershell
-# From the project root
-.\.venv\Scripts\python.exe -m pip install --index-url https://pypi.org/simple -r .\backend\requirements.txt
-```
-
-## Project layout and verification
-
-| Directory | Responsibility |
-| --- | --- |
-| `frontend/` | Next.js workspace, React components and Playwright browser tests |
-| `backend/` | FastAPI, worker, EDA engine, model pipelines, Alembic migrations and Python tests |
-| `examples/` and `scripts/` | Synthetic data, demo automation, performance measurements and screenshot capture |
-| `docs/` | [EDA guide](docs/EDA_STUDIO.md), [visualization catalog](docs/VISUALIZATION_CATALOG.md), [performance benchmarks](docs/PERFORMANCE.md), [engineering notes](docs/engineering.md) and [legacy Streamlit guide](docs/LEGACY_STREAMLIT.md) |
-
-To verify changes, install `pytest`, `ruff` and `httpx` in the backend environment, then run the following from `backend/`:
-
-```bash
-ruff check .
-ruff format --check .
-python -m pytest -q
-```
-
-From `frontend/`, run:
-
-```bash
-npm run lint
-npm run format:check
-npm run typecheck
-npm run build
-npx playwright install chromium
-npm test
-```
-
-Run the browser tests with the API, Worker and frontend serving the local test workspace. Evaluation artifacts identify the source dataset and split. Supervised preprocessing fits within each training partition, and compatible comparisons preserve the evaluation boundaries. See the [measured performance results](docs/PERFORMANCE.md) for workloads and reproduction commands.
-
-ML Lablator is intended for local or trusted self-hosted use. Public deployment requires authentication, authorization and isolation. See the [repository](https://github.com/HosseinHeydari2004/Data-Science-Laboratory) for project history and issues.
-
+1. **Wire up `fill_SimpleImputer` in the EDA page** — it already exists
+   and is documented; add a third option next to "delete by row/column"
+   for "impute" with a strategy selector.
+2. **Model persistence** — `Untils/Until.save_model` is fully implemented
+   but the "Save model" section in `page_3.py` is commented out. Re-enable
+   it so trained pipelines can be downloaded as `.joblib` and reloaded
+   later for inference on new data.
+3. **Batch/inference page** — a new page that loads a saved `.joblib`
+   pipeline and lets the user upload new data (or fill a form) to get
+   predictions, closing the loop from "train" to "use."
+4. **Feature importance / SHAP view** — for tree-based models
+   (RandomForest, XGBoost, LightGBM, ExtraTrees), show built-in feature
+   importances; optionally add SHAP summary plots for deeper explainability.
+5. **Multiclass ROC** — `plot_roc_curve` currently only handles binary
+   targets (`predict_proba[:, 1]`); extend it to one-vs-rest curves per
+   class for multiclass problems, mirroring the AUC fix already made in
+   `Evaluator`.
+6. **Session-based experiment tracking** — keep a running table (in
+   `st.session_state`) of every model trained in the session with its
+   metrics, so users can compare runs side by side instead of only seeing
+   the latest one.
+7. **Config export/import** — let a user export the full
+   pipeline configuration (`get_config_df` output) as JSON/YAML and
+   re-import it to reproduce a run without re-clicking every widget.
+8. **Data profiling report export** — a "Download EDA report" button that
+   renders the key EDA findings (missing values, duplicates, outliers,
+   describe table) to a PDF/HTML, useful for sharing with non-technical
+   stakeholders.
+9. **Class imbalance handling** — given your recurring interest in
+   `RandomUnderSampler`/`SMOTE`, this would fit naturally as an optional
+   preprocessing step alongside scaling/encoding on the Model Training page.
